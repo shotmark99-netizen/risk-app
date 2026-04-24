@@ -1,0 +1,1663 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#1a365d">
+<meta name="description" content="위험성평가 현장조사 앱 - 영주시가족센터">
+<title>위험성평가 현장조사</title>
+
+<script>
+if('serviceWorker' in navigator){
+  const swCode=`
+    const CACHE='riskapp-v1';
+    const ASSETS=['/'];
+    self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS))));
+    self.addEventListener('fetch',e=>e.respondWith(caches.match(e.request).then(r=>r||fetch(e.request).catch(()=>caches.match('/')))));
+  `;
+  const blob=new Blob([swCode],{type:'application/javascript'});
+  const url=URL.createObjectURL(blob);
+  navigator.serviceWorker.register(url).catch(()=>{});
+}
+const manifest={
+  name:'위험성평가 현장조사',short_name:'현장조사',
+  description:'위험성평가 순회점검 앱',
+  start_url:'.',display:'browser', 
+  background_color:'#f0f4f8',theme_color:'#1a365d',
+  icons:[{src:'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" rx="20" fill="%231a365d"/><text y=".9em" font-size="80">🔍</text></svg>',sizes:'192x192',type:'image/svg+xml'}]
+};
+const mBlob=new Blob([JSON.stringify(manifest)],{type:'application/json'});
+const mUrl=URL.createObjectURL(mBlob);
+const mLink=document.createElement('link');
+mLink.rel='manifest';mLink.href=mUrl;
+document.head.appendChild(mLink);
+</script>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<style>
+:root{
+  --p:#1a365d;--pm:#2b6cb0;--pl:#ebf4ff;
+  --g:#276749;--gl:#f0fff4;
+  --r:#c53030;--rl:#fff5f5;
+  --o:#c05621;--ol:#fffaf0;
+  --pu:#553c9a;--pul:#faf5ff;
+  --gray:#4a5568;--grl:#f7fafc;
+  --bd:#e2e8f0;--sh:0 2px 12px rgba(0,0,0,.1);--rad:12px;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+html,body{height:100%;font-family:-apple-system,'Malgun Gothic',sans-serif;background:#f0f4f8;color:#2d3748;}
+
+.env-banner{padding:10px 14px;font-size:12px;font-weight:700;text-align:center;display:none;}
+.env-banner.warn{background:#fffbeb;color:#744210;border-bottom:2px solid #f6e05e;display:block;}
+.env-banner.ok{background:#f0fff4;color:#276749;border-bottom:2px solid #9ae6b4;display:block;}
+
+.app-header{background:linear-gradient(135deg,var(--p),var(--pm));color:white;padding:12px 14px;display:flex;align-items:center;gap:8px;position:sticky;top:0;z-index:200;box-shadow:0 2px 10px rgba(0,0,0,.3);}
+.app-header h1{font-size:15px;font-weight:800;flex:1;line-height:1.3;}
+.hv{font-size:10px;opacity:.7;}
+.ad{width:7px;height:7px;border-radius:50%;background:#68d391;display:inline-block;margin-right:3px;animation:pulse 2s infinite;}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+.hbtn{background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.3);color:white;border-radius:8px;padding:6px 10px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;white-space:nowrap;}
+
+.tab-bar{display:flex;background:white;border-bottom:2px solid var(--bd);position:sticky;top:50px;z-index:190;overflow-x:auto;scrollbar-width:none;}
+.tab-bar::-webkit-scrollbar{display:none;}
+.tab-item{flex:1;min-width:58px;padding:9px 3px;text-align:center;font-size:10px;font-weight:700;color:var(--gray);cursor:pointer;white-space:nowrap;border-bottom:3px solid transparent;transition:all .2s;}
+.tab-item.active{color:var(--pm);border-bottom-color:var(--pm);}
+.tab-item .ti{font-size:15px;display:block;margin-bottom:2px;}
+.tab-content{display:none;padding:14px;max-width:900px;margin:0 auto;padding-bottom:95px;}
+.tab-content.active{display:block;animation:fadeIn .25s ease;}
+@keyframes fadeIn{from{opacity:0;transform:translateY(-5px)}to{opacity:1;transform:translateY(0)}}
+
+.card{background:white;border-radius:var(--rad);box-shadow:var(--sh);padding:15px;margin-bottom:14px;}
+.card-title{font-size:13px;font-weight:800;color:var(--p);margin-bottom:11px;display:flex;align-items:center;gap:5px;padding-bottom:7px;border-bottom:2px solid var(--pl);}
+.frow{display:flex;gap:9px;margin-bottom:9px;flex-wrap:wrap;}
+.fg{flex:1;min-width:120px;}
+.fg label{font-size:11px;font-weight:700;color:var(--gray);display:block;margin-bottom:3px;}
+.fc{width:100%;padding:9px 10px;border:1px solid var(--bd);border-radius:8px;font-size:13px;font-family:inherit;background:var(--grl);transition:border .2s;-webkit-appearance:none;appearance:none;}
+.fc:focus{outline:none;border-color:var(--pm);background:white;}
+textarea.fc{resize:vertical;min-height:48px;}
+
+.cam-zone{display:flex;gap:8px;flex-wrap:wrap;}
+.cam-label{flex:1;min-width:80px;padding:12px 6px;border-radius:var(--rad);cursor:pointer;font-size:12px;font-weight:700;font-family:inherit;display:flex;flex-direction:column;align-items:center;gap:3px;transition:all .2s;border:none;text-align:center;-webkit-user-select:none;user-select:none;}
+.cam-label:active{transform:scale(.97);filter:brightness(.9);}
+.cam-label .ci{font-size:22px;pointer-events:none;}
+.cam-label input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;overflow:hidden;clip:rect(0,0,0,0);}
+.cl-photo{background:linear-gradient(135deg,#2b6cb0,#3182ce);color:white;}
+.cl-gallery{background:linear-gradient(135deg,#276749,#38a169);color:white;}
+.cl-voice{background:linear-gradient(135deg,#c05621,#dd6b20);color:white;}
+.cl-add{background:linear-gradient(135deg,#553c9a,#805ad5);color:white;}
+
+.item-list{display:flex;flex-direction:column;gap:12px;}
+.icard{background:white;border-radius:var(--rad);box-shadow:var(--sh);overflow:hidden;border:2px solid var(--bd);transition:border .2s;}
+.icard.has-photo{border-color:#bee3f8;}
+.icard.completed{border-color:#9ae6b4;}
+.icard.high-risk{border-color:#fc8181;}
+.item-hdr{background:var(--pl);padding:9px 12px;display:flex;align-items:center;gap:7px;border-bottom:1px solid var(--bd);}
+.item-num{background:var(--pm);color:white;width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;flex-shrink:0;}
+.item-hdr-title{flex:1;font-size:12px;font-weight:700;color:var(--p);}
+.ist{font-size:17px;cursor:pointer;transition:transform .15s;}
+.del-btn{background:var(--rl);border:1px solid #fed7d7;color:var(--r);border-radius:6px;padding:3px 7px;font-size:11px;font-weight:700;cursor:pointer;font-family:inherit;}
+.item-body{padding:12px;}
+.pir{display:flex;gap:10px;margin-bottom:11px;align-items:flex-start;}
+
+.ptw{flex-shrink:0;position:relative;}
+.pt{width:88px;height:88px;border-radius:10px;object-fit:cover;border:2px solid var(--bd);cursor:pointer;display:block;}
+.ptp-label{display:flex;flex-direction:column;align-items:center;justify-content:center;width:88px;height:88px;border-radius:10px;border:2px dashed var(--bd);background:var(--grl);cursor:pointer;font-size:10px;color:var(--gray);gap:3px;font-weight:700;}
+.ptp-label input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;overflow:hidden;clip:rect(0,0,0,0);}
+.ptp-label .pi{font-size:22px;}
+.pdel{position:absolute;top:-5px;right:-5px;background:var(--r);color:white;border:none;border-radius:50%;width:18px;height:18px;font-size:10px;cursor:pointer;display:flex;align-items:center;justify-content:center;font-weight:700;z-index:2;}
+.pchk{position:absolute;bottom:-4px;right:-4px;background:#38a169;color:white;border-radius:50%;width:18px;height:18px;font-size:10px;display:flex;align-items:center;justify-content:center;pointer-events:none;}
+.ifields{flex:1;display:flex;flex-direction:column;gap:7px;}
+.flabel{font-size:11px;font-weight:700;color:var(--gray);margin-bottom:2px;}
+.finput{width:100%;padding:7px 9px;border:1px solid var(--bd);border-radius:8px;font-size:12px;font-family:inherit;background:var(--grl);transition:border .2s;resize:none;-webkit-appearance:none;appearance:none;}
+.finput:focus{outline:none;border-color:var(--pm);background:white;}
+textarea.finput{min-height:44px;}
+
+.ai-suggest{background:linear-gradient(135deg,#f0fff4,#e6fffa);border:1px solid #9ae6b4;border-radius:8px;padding:8px 10px;margin-top:5px;}
+.ai-suggest-title{font-weight:800;color:var(--g);margin-bottom:4px;font-size:11px;display:flex;align-items:center;gap:3px;}
+.ai-chip{display:inline-block;background:white;border:1px solid #9ae6b4;border-radius:20px;padding:3px 8px;font-size:10px;font-weight:700;cursor:pointer;margin:2px;color:var(--g); transition:all 0.2s;}
+.ai-chip:active{background:#c6f6d5;transform:scale(0.95);}
+
+.ai-risk-sugg{display:inline-block;background:#ebf4ff;color:#2b6cb0;border:1px solid #bee3f8;border-radius:12px;padding:2px 6px;font-size:10px;font-weight:800;margin-left:5px;cursor:pointer;animation:pulse 2s infinite;}
+
+.rrow{display:flex;gap:4px;flex-wrap:wrap;}
+.rbtn{flex:1;min-width:60px;padding:6px 3px;border-radius:7px;border:2px solid;font-size:10px;font-weight:700;cursor:pointer;text-align:center;font-family:inherit;transition:all .15s;-webkit-appearance:none;}
+.rl-low{border-color:#9ae6b4;color:#276749;background:white;}
+.rl-low.selected{background:#c6f6d5;}
+.rl-mid{border-color:#f6e05e;color:#744210;background:white;}
+.rl-mid.selected{background:#fefcbf;}
+.rl-high{border-color:#fc8181;color:#9b2c2c;background:white;}
+.rl-high.selected{background:#fed7d7;}
+.rl-very{border-color:#9b2c2c;color:white;background:#9b2c2c;}
+.rl-very.selected{background:#742a2a;}
+
+.ifoot{padding:9px 12px;background:var(--grl);border-top:1px solid var(--bd);display:flex;align-items:center;gap:7px;flex-wrap:wrap;}
+.cchk{display:flex;align-items:center;gap:5px;font-size:12px;font-weight:700;cursor:pointer;}
+.cchk input{width:18px;height:18px;cursor:pointer;accent-color:var(--g);}
+.cbadge{display:inline-block;padding:2px 8px;border-radius:20px;font-size:10px;font-weight:700;}
+.b-done{background:#c6f6d5;color:var(--g);}
+.b-pend{background:#fed7d7;color:var(--r);}
+.ifoot-cam-label{background:var(--pl);border:1px solid #bee3f8;color:var(--p);border-radius:6px;padding:4px 8px;font-size:10px;font-weight:700;cursor:pointer;font-family:inherit;position:relative;}
+.ifoot-cam-label input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;overflow:hidden;clip:rect(0,0,0,0);}
+
+/* 플로팅 녹음 버튼 */
+.fab-voice{
+  position:fixed;right:20px;bottom:85px;width:56px;height:56px;
+  background:linear-gradient(135deg,#c05621,#dd6b20);color:white;
+  border-radius:50%;display:none;align-items:center;justify-content:center;
+  font-size:28px;box-shadow:0 6px 16px rgba(192,86,33,0.4);z-index:180;
+  cursor:pointer;transition:all 0.3s;
+}
+.fab-voice.show{display:flex;animation:fadeIn 0.3s;}
+.fab-voice:active{transform:scale(0.9);}
+.fab-voice.recording{
+  background:linear-gradient(135deg,#e53e3e,#c53030);
+  animation:recpulse 1.2s infinite;box-shadow:0 6px 16px rgba(229,62,62,0.5);
+}
+
+.rec-panel{text-align:center;}
+.rec-btn{width:80px;height:80px;border-radius:50%;border:none;cursor:pointer;font-size:28px;display:flex;align-items:center;justify-content:center;transition:all .3s;margin:0 auto;-webkit-appearance:none;appearance:none;}
+.rec-btn.idle{background:linear-gradient(135deg,#e53e3e,#c53030);box-shadow:0 4px 20px rgba(197,48,48,.4);}
+.rec-btn.recording{background:linear-gradient(135deg,#38a169,#276749);animation:recpulse 1.2s infinite;}
+.rec-btn.nosupport{background:linear-gradient(135deg,#a0aec0,#718096);}
+@keyframes recpulse{0%,100%{transform:scale(1)}50%{transform:scale(1.07)}}
+.rec-status{text-align:center;margin:10px 0;font-size:12px;font-weight:700;color:var(--gray);}
+.rec-timer{text-align:center;font-size:22px;font-weight:900;color:var(--r);font-variant-numeric:tabular-nums;}
+.transcript-box{background:var(--grl);border:1px solid var(--bd);border-radius:10px;padding:11px;font-size:12px;min-height:75px;line-height:1.7;margin-top:9px;white-space:pre-wrap;}
+
+.voice-fallback{background:var(--ol);border:1px solid #fbd38d;border-radius:10px;padding:12px;margin-bottom:12px;}
+.vf-title{font-size:13px;font-weight:800;color:var(--o);margin-bottom:8px;}
+.vf-body{font-size:12px;color:#744210;line-height:1.7;}
+
+.list-tbl{width:100%;border-collapse:collapse;font-size:11px;}
+.list-tbl th{background:var(--pl);color:var(--p);padding:7px 8px;text-align:left;font-weight:700;border:1px solid var(--bd);}
+.list-tbl td{padding:6px 8px;border:1px solid var(--bd);vertical-align:top;}
+.list-tbl tr:nth-child(even) td{background:var(--grl);}
+.risk-badge{display:inline-block;padding:2px 7px;border-radius:10px;font-size:10px;font-weight:700;}
+.rb-l{background:#c6f6d5;color:#276749;}
+.rb-m{background:#fefcbf;color:#744210;}
+.rb-h{background:#fed7d7;color:#9b2c2c;}
+.rb-v{background:#9b2c2c;color:white;}
+
+.opn-card{background:white;border-radius:var(--rad);box-shadow:var(--sh);padding:13px;margin-bottom:11px;border-left:4px solid var(--pm);}
+.opn-name{font-size:13px;font-weight:800;color:var(--p);margin-bottom:5px;}
+.opn-hazards{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:7px;}
+.opn-hazard-tag{background:var(--rl);border:1px solid #fed7d7;color:var(--r);border-radius:20px;padding:2px 8px;font-size:10px;font-weight:700;}
+.opn-text{font-size:11px;color:var(--gray);background:var(--grl);border-radius:7px;padding:8px;line-height:1.6;}
+
+.stat-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:14px;}
+.scard{background:white;border-radius:var(--rad);box-shadow:var(--sh);padding:12px;text-align:center;}
+.scard .sn{font-size:24px;font-weight:900;}
+.scard .sl{font-size:11px;color:var(--gray);margin-top:1px;}
+.sc-t .sn{color:var(--pm);}
+.sc-d .sn{color:var(--g);}
+.sc-p .sn{color:var(--pu);}
+.sc-h .sn{color:var(--r);}
+
+.hcard{background:white;border-radius:var(--rad);box-shadow:var(--sh);padding:12px;display:flex;align-items:center;gap:9px;margin-bottom:9px;}
+.hcard .hi{flex:1;}
+.hcard .ht{font-size:12px;font-weight:700;}
+.hcard .hm{font-size:10px;color:var(--gray);margin-top:2px;}
+.hcbtn{padding:5px 10px;border-radius:7px;border:none;font-size:11px;font-weight:700;cursor:pointer;font-family:inherit;}
+.hcl{background:var(--pl);color:var(--p);}
+.hcd{background:var(--rl);color:var(--r);margin-left:3px;}
+
+.bottom-bar{position:fixed;bottom:0;left:0;right:0;background:white;border-top:1px solid var(--bd);padding:9px 10px;padding-bottom:calc(9px + env(safe-area-inset-bottom));display:flex;gap:5px;z-index:190;box-shadow:0 -2px 10px rgba(0,0,0,.1);}
+.bbtn{flex:1;padding:9px 2px;border-radius:9px;border:none;font-size:10px;font-weight:700;cursor:pointer;font-family:inherit;display:flex;flex-direction:column;align-items:center;gap:2px;transition:all .15s;-webkit-appearance:none;}
+.bbtn:active{transform:scale(.96);}
+.bbtn .bi{font-size:17px;}
+.bb-s{background:linear-gradient(135deg,#48bb78,#38a169);color:white;}
+.bb-p{background:linear-gradient(135deg,#e53e3e,#c53030);color:white;}
+.bb-sh{background:linear-gradient(135deg,#805ad5,#553c9a);color:white;}
+.bb-e{background:linear-gradient(135deg,#3182ce,#2b6cb0);color:white;}
+.bb-l{background:linear-gradient(135deg,#dd6b20,#c05621);color:white;}
+
+.mo{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:500;align-items:flex-end;justify-content:center;}
+.mo.show{display:flex;}
+.ms{background:white;width:100%;max-width:600px;border-radius:20px 20px 0 0;padding:18px 15px;padding-bottom:calc(18px + env(safe-area-inset-bottom));max-height:88vh;overflow-y:auto;animation:slideUp .3s ease;}
+@keyframes slideUp{from{transform:translateY(100%)}to{transform:translateY(0)}}
+.mhandle{width:38px;height:4px;background:var(--bd);border-radius:2px;margin:0 auto 13px;}
+.mtitle{font-size:15px;font-weight:800;color:var(--p);margin-bottom:11px;}
+.mbtns{display:flex;gap:8px;margin-top:13px;}
+.mbtn{flex:1;padding:12px;border-radius:10px;border:none;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;-webkit-appearance:none;}
+.mb-c{background:var(--grl);color:var(--gray);}
+.mb-o{background:linear-gradient(135deg,#2b6cb0,#3182ce);color:white;}
+.mb-d{background:linear-gradient(135deg,#e53e3e,#c53030);color:white;}
+
+.pvo{display:none;position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:600;align-items:center;justify-content:center;}
+.pvo.show{display:flex;}
+.pvo img{max-width:100%;max-height:90vh;border-radius:8px;}
+.pvc{position:absolute;top:15px;right:15px;background:rgba(255,255,255,.2);color:white;border:none;border-radius:50%;width:40px;height:40px;font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;z-index:601;}
+
+.toast{position:fixed;top:62px;left:50%;transform:translateX(-50%);background:#2d3748;color:white;padding:10px 18px;border-radius:30px;font-size:12px;font-weight:700;z-index:999;opacity:0;transition:opacity .3s;white-space:nowrap;box-shadow:0 4px 20px rgba(0,0,0,.3);pointer-events:none;max-width:90vw;text-overflow:ellipsis;overflow:hidden;}
+.toast.show{opacity:1;}
+.ldo{display:none;position:fixed;inset:0;background:rgba(255,255,255,.85);z-index:800;align-items:center;justify-content:center;flex-direction:column;gap:12px;}
+.ldo.show{display:flex;}
+.spin{width:42px;height:42px;border:4px solid var(--pl);border-top-color:var(--pm);border-radius:50%;animation:spin .8s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg)}}
+.ldt{font-size:13px;font-weight:700;color:var(--p);}
+
+.prog-wrap{background:var(--bd);border-radius:10px;height:8px;margin-top:4px;overflow:hidden;}
+.prog-bar{height:100%;background:linear-gradient(90deg,#38a169,#48bb78);border-radius:10px;transition:width .5s ease;}
+.ai-indicator{display:inline-flex;align-items:center;gap:4px;background:linear-gradient(135deg,#e6fffa,#f0fff4);border:1px solid #81e6d9;border-radius:20px;padding:3px 9px;font-size:10px;font-weight:700;color:#234e52;}
+.ai-dot{width:6px;height:6px;border-radius:50%;background:#38a169;animation:pulse 2s infinite;}
+
+.empty{text-align:center;padding:32px 18px;color:var(--gray);}
+.empty .ei{font-size:40px;margin-bottom:9px;}
+.empty .et{font-size:13px;font-weight:700;margin-bottom:4px;}
+.empty .es{font-size:11px;opacity:.7;}
+
+.hbox{border-radius:10px;padding:11px 13px;margin-bottom:10px;border-left:4px solid;}
+.hb-blue{background:var(--pl);border-color:var(--pm);}
+.hb-green{background:var(--gl);border-color:#38a169;}
+.hb-red{background:var(--rl);border-color:#e53e3e;}
+.hb-orange{background:var(--ol);border-color:#dd6b20;}
+.hb-purple{background:var(--pul);border-color:#805ad5;}
+.hb-title{font-size:12px;font-weight:800;margin-bottom:5px;}
+.hb-body{font-size:12px;line-height:1.6;}
+
+.install-guide{background:white;border-radius:var(--rad);box-shadow:var(--sh);padding:15px;margin-bottom:14px;}
+.ig-step{display:flex;gap:10px;padding:10px 0;border-bottom:1px solid var(--bd);}
+.ig-step:last-child{border-bottom:none;}
+.ig-num{background:var(--pm);color:white;width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:900;flex-shrink:0;}
+.ig-text{flex:1;font-size:12px;line-height:1.6;}
+.ig-text strong{color:var(--p);}
+
+.voice-item{background:var(--grl);border:1px solid var(--bd);border-radius:10px;padding:11px;margin-bottom:9px;}
+.vi-header{display:flex;align-items:center;gap:7px;margin-bottom:7px;}
+.vi-icon{font-size:18px;}
+.vi-info{flex:1;}
+.vi-time{font-size:11px;font-weight:700;color:var(--p);}
+.vi-dur{font-size:10px;color:var(--gray);}
+.vi-del{background:var(--rl);border:1px solid #fed7d7;color:var(--r);border-radius:6px;padding:3px 7px;font-size:10px;cursor:pointer;font-family:inherit;}
+.vi-text{font-size:11px;color:var(--gray);background:white;border-radius:7px;padding:8px;line-height:1.6;}
+.vi-auto-gen{background:linear-gradient(135deg,#f0fff4,#ebf4ff);border:1px solid #9ae6b4;border-radius:7px;padding:7px 10px;margin-top:7px;font-size:11px;}
+
+/* 1페이지 1항목 꽉 찬 PDF 출력을 위한 스타일 */
+.pdf-wrap{display:none;}
+.pdf-page{width:794px;height:1122px;background:white;padding:36px;font-family:'Malgun Gothic',sans-serif;color:#2d3748;box-sizing:border-box;overflow:hidden;position:relative;}
+.pdf-h1{text-align:center;border-bottom:3px solid #1a365d;padding-bottom:13px;margin-bottom:16px;}
+.pdf-h1 h1{font-size:22px;font-weight:900;color:#1a365d;}
+.pdf-h1 .pm{font-size:13px;color:#4a5568;margin-top:3px;}
+.pdf-it{width:100%;border-collapse:collapse;margin-bottom:16px;font-size:14px;}
+.pdf-it th{background:#ebf4ff;color:#1a365d;padding:10px;border:1px solid #bee3f8;font-weight:700;}
+.pdf-it td{padding:10px;border:1px solid #e2e8f0;}
+.pdf-item{margin-bottom:18px;border:1px solid #e2e8f0;border-radius:7px;overflow:hidden;}
+.pdf-item-h{background:#ebf4ff;padding:8px 11px;font-weight:700;font-size:12px;color:#1a365d;display:flex;align-items:center;gap:6px;}
+.pdf-item-b{padding:11px;display:flex;gap:11px;}
+.pdf-ph{width:120px;flex-shrink:0;}
+.pdf-ph img{width:120px;height:120px;object-fit:cover;border-radius:7px;border:1px solid #e2e8f0;}
+.pdf-noph{width:120px;height:120px;background:#f7fafc;border:1px dashed #e2e8f0;border-radius:7px;display:flex;align-items:center;justify-content:center;color:#a0aec0;font-size:11px;}
+.pdf-flds{flex:1;}
+.pdf-f{margin-bottom:6px;}
+.pdf-fl{font-size:10px;font-weight:700;color:#4a5568;margin-bottom:2px;}
+.pdf-fv{font-size:11px;padding:5px 8px;background:#f7fafc;border-radius:5px;border:1px solid #e2e8f0;min-height:22px;}
+.pdf-rb{display:inline-block;padding:2px 7px;border-radius:7px;font-size:10px;font-weight:700;}
+.pdf-ft{text-align:center;position:absolute;bottom:30px;left:0;right:0;font-size:12px;color:#718096;border-top:1px solid #e2e8f0;padding-top:15px;width:calc(100% - 72px);margin:0 auto;}
+.pdf-sig{display:flex;gap:14px;margin-top:auto;position:absolute;bottom:80px;left:36px;right:36px;}
+.pdf-sig-b{flex:1;border:1px solid #e2e8f0;border-radius:7px;padding:11px;text-align:center;background:#f7fafc;}
+.pdf-sig-b .sl{font-size:13px;font-weight:bold;color:#1a365d;margin-bottom:30px;}
+.pdf-sig-b .ss{border-top:1px solid #2d3748;margin-top:8px;font-size:12px;color:#4a5568;padding-top:4px;}
+
+/* 1페이지 1항목 꽉 찬 테이블 스타일 */
+.pdf-large-table{width:100%;border-collapse:collapse;font-size:16px;margin-bottom:20px;flex:1;}
+.pdf-large-table th{background:#f7fafc;color:#1a365d;padding:18px 12px;border:2px solid #cbd5e0;font-weight:800;text-align:left;width:150px;}
+.pdf-large-table td{padding:18px 12px;border:2px solid #cbd5e0;line-height:1.6;vertical-align:top;}
+
+@media(min-width:600px){.stat-grid{grid-template-columns:repeat(4,1fr);}.pt,.ptp-label{width:120px;height:120px;}}
+@media(max-width:360px){.pir{flex-direction:column;}.pt,.ptp-label{width:100%;height:150px;}.rrow{flex-wrap:wrap;}.rbtn{min-width:calc(50% - 4px);}}
+</style>
+</head>
+<body>
+
+<div class="env-banner" id="envBanner"></div>
+
+<div class="app-header">
+  <span style="font-size:19px;">🔍</span>
+  <h1>위험성평가 현장조사<br><span class="hv"><span class="ad"></span>자동저장 · 광범위 AI학습</span></h1>
+  <button class="hbtn" onclick="openNewModal()">＋ 새점검</button>
+</div>
+
+<div class="tab-bar">
+  <div class="tab-item active" onclick="switchTab('tab-inspect',this)"><span class="ti">📋</span>점검</div>
+  <div class="tab-item" onclick="switchTab('tab-voice',this)"><span class="ti">🎙️</span>녹음</div>
+  <div class="tab-item" onclick="switchTab('tab-hazardlist',this)"><span class="ti">⚠️</span>위험목록</div>
+  <div class="tab-item" onclick="switchTab('tab-opinion',this)"><span class="ti">📝</span>청취기록</div>
+  <div class="tab-item" onclick="switchTab('tab-summary',this)"><span class="ti">📊</span>요약</div>
+  <div class="tab-item" onclick="switchTab('tab-history',this)"><span class="ti">🕐</span>기록</div>
+  <div class="tab-item" onclick="switchTab('tab-install',this)"><span class="ti">📲</span>설치</div>
+</div>
+
+<div id="fabVoice" class="fab-voice show" onclick="switchTab('tab-voice', document.querySelectorAll('.tab-item')[1]); toggleRecording();">
+  🎙️
+</div>
+
+<div class="tab-content active" id="tab-inspect">
+  <div class="card">
+    <div class="card-title">📌 점검 기본 정보</div>
+    <div class="frow">
+      <div class="fg"><label>점검일자</label><input type="date" class="fc" id="inspDate"></div>
+      <div class="fg"><label>점검자</label><input type="text" class="fc" id="inspector" placeholder="성명"></div>
+    </div>
+    <div class="frow">
+      <div class="fg"><label>시설명</label><input type="text" class="fc" id="facilityName" value="영주시가족센터"></div>
+      <div class="fg"><label>점검 구분</label>
+        <select class="fc" id="inspType">
+          <option>정기점검</option><option>수시점검</option><option>최초점검</option><option>사후점검</option>
+        </select>
+      </div>
+    </div>
+    <div class="fg" style="margin-bottom:8px;"><label>특이사항</label><textarea class="fc" id="inspMemo" rows="2" placeholder="특이사항 입력"></textarea></div>
+    <div>
+      <div style="display:flex;justify-content:space-between;font-size:11px;font-weight:700;color:var(--gray);margin-bottom:3px;">
+        <span>진행률</span><span id="progText">0 / 0</span>
+      </div>
+      <div class="prog-wrap"><div class="prog-bar" id="progBar" style="width:0%"></div></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">📸 사진 촬영 &amp; 항목 추가
+      <span style="margin-left:auto;"><span class="ai-indicator"><span class="ai-dot"></span>AI 전방위 학습중</span></span>
+    </div>
+    <div class="cam-zone">
+      <label class="cam-label cl-photo">
+        <span class="ci">📷</span>
+        <span>바로 촬영</span>
+        <span style="font-size:9px;opacity:.85;">새 항목 생성</span>
+        <input type="file" accept="image/*" capture="environment" onchange="handleCam(event)">
+      </label>
+      <label class="cam-label cl-gallery">
+        <span class="ci">🖼️</span>
+        <span>갤러리</span>
+        <span style="font-size:9px;opacity:.85;">복수선택</span>
+        <input type="file" accept="image/*" multiple onchange="handleGal(event)">
+      </label>
+      <label class="cam-label cl-voice" onclick="switchTab('tab-voice',document.querySelectorAll('.tab-item')[1])">
+        <span class="ci">🎙️</span>
+        <span>녹음</span>
+        <span style="font-size:9px;opacity:.85;">의견청취</span>
+      </label>
+      <label class="cam-label cl-add" onclick="addItem(null)">
+        <span class="ci">➕</span>
+        <span>직접입력</span>
+        <span style="font-size:9px;opacity:.85;">사진없이</span>
+      </label>
+    </div>
+  </div>
+
+  <div class="item-list" id="itemList">
+    <div class="empty" id="emptyState">
+      <div class="ei">📷</div>
+      <div class="et">점검 항목이 없습니다</div>
+      <div class="es">위 버튼으로 사진을 찍으면 즉시 항목이 생성됩니다</div>
+    </div>
+  </div>
+</div>
+
+<div class="tab-content" id="tab-voice">
+  <div class="voice-fallback" id="voiceFallback" style="display:none;">
+    <div class="vf-title">⚠️ 음성 자동변환 미지원 환경</div>
+    <div class="vf-body">
+      현재 브라우저에서는 음성→텍스트 자동변환이 지원되지 않습니다.<br>
+      <strong>해결방법:</strong> Android(Chrome), iPhone(Safari) 이용 또는 하단 직접입력 사용
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">🎙️ 근로자 의견 청취 녹음</div>
+    <div class="hbox hb-blue" id="voiceGuide">
+      <div class="hb-title">📌 사용 방법</div>
+      <div class="hb-body">🔴 버튼을 누르고 → 근로자의 위험요인 의견 청취 → 다시 누르면 중지. 발언이 텍스트로 자동 변환됩니다.</div>
+    </div>
+    <div style="margin-bottom:10px;">
+      <div class="frow">
+        <div class="fg"><label>발언자 이름</label><input type="text" class="fc" id="voiceName" placeholder="근로자 이름"></div>
+        <div class="fg"><label>부서/직책</label><input type="text" class="fc" id="voiceDept" placeholder="예: 상담팀 사회복지사"></div>
+      </div>
+    </div>
+    <div style="margin:14px 0;text-align:center;">
+      <div class="rec-timer" id="recTimer">00:00</div>
+      <div class="rec-status" id="recStatus">녹음 준비 완료</div>
+      <button class="rec-btn idle" id="recBtn" onclick="toggleRecording()">🎙️</button>
+    </div>
+    <div class="flabel" style="margin-bottom:5px;">📝 텍스트 내용 (자동변환 또는 직접입력)</div>
+    <textarea class="fc" id="transcriptBox" rows="5" placeholder="여기에 음성이 자동 변환되거나, 직접 입력하세요...&#10;&#10;iOS 키보드 🎤 버튼으로도 음성 입력이 가능합니다."></textarea>
+    <div style="display:flex;gap:8px;margin-top:9px;">
+      <button class="mbtn mb-o" style="flex:2;" onclick="saveVoiceRecord()">💾 저장 &amp; AI 분석</button>
+      <button class="mbtn mb-c" style="flex:1;" onclick="clearTranscript()">🗑️ 초기화</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">📂 저장된 녹음/청취 기록</div>
+    <div id="voiceList"><div class="empty"><div class="ei">🎙️</div><div class="et">저장된 기록 없음</div></div></div>
+  </div>
+</div>
+
+<div class="tab-content" id="tab-hazardlist">
+  <div class="card">
+    <div class="card-title">⚠️ 유해·위험요인 목록표</div>
+    <div style="display:flex;gap:8px;margin-bottom:11px;flex-wrap:wrap;">
+      <button class="mbtn mb-o" style="flex:1;padding:10px;" onclick="buildHazardList()">🔄 자동 생성</button>
+      <button class="mbtn mb-c" style="flex:1;padding:10px;" onclick="addManualHazard()">➕ 직접 추가</button>
+    </div>
+    <div class="hbox hb-green">
+      <div class="hb-title">✅ 자동생성 안내</div>
+      <div class="hb-body">점검탭 내용 + 녹음탭 분석 내용이 자동 통합 정리됩니다.</div>
+    </div>
+    <div style="overflow-x:auto;" id="hazardListWrap">
+      <div class="empty"><div class="ei">⚠️</div><div class="et">목록이 비어 있습니다</div></div>
+    </div>
+  </div>
+</div>
+
+<div class="tab-content" id="tab-opinion">
+  <div class="card">
+    <div class="card-title">📝 근로자 의견 청취 기록지</div>
+    <div style="display:flex;gap:8px;margin-bottom:11px;flex-wrap:wrap;">
+      <button class="mbtn mb-o" style="flex:1;padding:10px;" onclick="buildOpinionDoc()">🤖 AI 자동생성</button>
+      <button class="mbtn mb-c" style="flex:1;padding:10px;" onclick="addManualOpinion()">➕ 직접 추가</button>
+    </div>
+    <div id="opinionList"><div class="empty"><div class="ei">📝</div><div class="et">청취 기록이 없습니다</div></div></div>
+  </div>
+</div>
+
+<div class="tab-content" id="tab-summary">
+  <div class="stat-grid" id="summaryStats"></div>
+  <div class="card">
+    <div class="card-title">📋 점검 결과 요약표</div>
+    <div style="overflow-x:auto;"><table class="list-tbl">
+      <thead><tr><th>No.</th><th>공간</th><th>위험요인</th><th>가능사고</th><th>위험도</th><th>사진</th><th>완료</th></tr></thead>
+      <tbody id="sumBody"></tbody>
+    </table></div>
+  </div>
+</div>
+
+<div class="tab-content" id="tab-history">
+  <div class="card">
+    <div class="card-title">💾 저장된 점검 기록</div>
+    <div id="historyList"><div class="empty"><div class="ei">📁</div><div class="et">저장된 기록 없음</div></div></div>
+  </div>
+  <div class="card" style="margin-top:12px;">
+    <div class="card-title">📤 백업 관리</div>
+    <div style="display:flex;flex-direction:column;gap:8px;">
+      <button class="mbtn mb-o" onclick="exportBackup()">💾 전체 백업 내보내기 (JSON)</button>
+      <label class="mbtn" style="background:linear-gradient(135deg,#553c9a,#805ad5);color:white;cursor:pointer;text-align:center;padding:12px;border-radius:10px;font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:6px;">
+        📥 백업 파일 불러오기
+        <input type="file" accept=".json" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;overflow:hidden;clip:rect(0,0,0,0);" onchange="importBackup(event)">
+      </label>
+    </div>
+  </div>
+  <div class="card" style="margin-top:12px;">
+    <div class="card-title">🧠 AI 광범위 학습 현황</div>
+    <div class="hbox hb-green"><div class="hb-body" id="aiLearningStatus">학습된 데이터 계산중...</div></div>
+    <button class="mbtn mb-d" style="width:100%;margin-top:6px;" onclick="clearAILearning()">🗑️ AI 학습 데이터 초기화</button>
+  </div>
+</div>
+
+<div class="tab-content" id="tab-install">
+  <div class="card">
+    <div class="card-title">📲 앱 설치 방법</div>
+    <div class="hbox hb-orange">
+      <div class="hb-title">⚠️ 카메라/녹음 작동 필수 조건</div>
+      <div class="hb-body"><strong>HTTPS 주소</strong>에서만 카메라·마이크가 작동합니다.</div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-title">🌐 현재 환경 확인</div>
+    <div id="envCheck" style="font-size:12px;line-height:1.9;"></div>
+    <button class="mbtn mb-o" style="width:100%;margin-top:10px;" onclick="checkEnv()">🔄 환경 다시 확인</button>
+  </div>
+</div>
+
+<div class="bottom-bar">
+  <button class="bbtn bb-s" onclick="saveAll()"><span class="bi">💾</span>저장</button>
+  <button class="bbtn bb-p" onclick="showPDFMenu()"><span class="bi">📄</span>PDF</button>
+  <button class="bbtn bb-sh" onclick="shareData()"><span class="bi">📤</span>공유</button>
+  <button class="bbtn bb-e" onclick="exportJSON()"><span class="bi">💽</span>내보내기</button>
+  <label class="bbtn bb-l">
+    <span class="bi">📂</span>불러오기
+    <input type="file" accept=".json" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;overflow:hidden;clip:rect(0,0,0,0);" onchange="loadJSON(event)">
+  </label>
+</div>
+
+<div class="mo" id="pdfMenuModal">
+  <div class="ms">
+    <div class="mhandle"></div>
+    <div class="mtitle">📄 PDF 출력 선택</div>
+    <div style="display:flex;flex-direction:column;gap:9px;">
+      <button class="mbtn mb-o" onclick="genPDF('inspect');closeModal('pdfMenuModal')">📋 순회점검표 PDF</button>
+      <button class="mbtn mb-o" style="background:linear-gradient(135deg,#276749,#38a169);" onclick="genPDF('hazard');closeModal('pdfMenuModal')">⚠️ 위험요인 목록표 PDF (1항목 1페이지)</button>
+      <button class="mbtn mb-o" style="background:linear-gradient(135deg,#553c9a,#805ad5);" onclick="genPDF('opinion');closeModal('pdfMenuModal')">📝 청취기록지 PDF (1기록 1페이지)</button>
+      <button class="mbtn mb-o" style="background:linear-gradient(135deg,#c05621,#dd6b20);" onclick="genPDF('all');closeModal('pdfMenuModal')">📦 통합 PDF</button>
+    </div>
+    <div class="mbtns"><button class="mbtn mb-c" onclick="closeModal('pdfMenuModal')">취소</button></div>
+  </div>
+</div>
+
+<div class="mo" id="newModal">
+  <div class="ms">
+    <div class="mhandle"></div>
+    <div class="mtitle">📋 새 점검 시작</div>
+    <div class="fg" style="margin-bottom:8px;"><label>점검 제목</label><input type="text" class="fc" id="nTitle" placeholder="예: 2026년 2분기 순회점검"></div>
+    <div class="frow">
+      <div class="fg"><label>점검일자</label><input type="date" class="fc" id="nDate"></div>
+      <div class="fg"><label>점검자</label><input type="text" class="fc" id="nInsp" placeholder="이름"></div>
+    </div>
+    <div class="hbox hb-red" style="margin-top:8px;"><div class="hb-body">⚠️ 현재 데이터는 저장 후 진행하세요.</div></div>
+    <div class="mbtns">
+      <button class="mbtn mb-c" onclick="closeModal('newModal')">취소</button>
+      <button class="mbtn mb-o" onclick="startNew()">시작</button>
+    </div>
+  </div>
+</div>
+
+<div class="mo" id="addHazardModal">
+  <div class="ms">
+    <div class="mhandle"></div>
+    <div class="mtitle">⚠️ 위험요인 직접 추가</div>
+    <div class="fg" style="margin-bottom:8px;"><label>공간/구역</label><input type="text" class="fc" id="ahSpace"></div>
+    <div class="fg" style="margin-bottom:8px;"><label>위험요인명</label><input type="text" class="fc" id="ahHazard"></div>
+    <div class="fg" style="margin-bottom:8px;"><label>발생 가능 사고</label><input type="text" class="fc" id="ahAccident"></div>
+    <div class="fg" style="margin-bottom:8px;"><label>위험도</label><select class="fc" id="ahRisk"><option>낮음</option><option>보통</option><option>높음</option><option>매우높음</option></select></div>
+    <div class="fg" style="margin-bottom:8px;"><label>발견자</label><input type="text" class="fc" id="ahFinder"></div>
+    <div class="mbtns">
+      <button class="mbtn mb-c" onclick="closeModal('addHazardModal')">취소</button>
+      <button class="mbtn mb-o" onclick="saveManualHazard()">추가</button>
+    </div>
+  </div>
+</div>
+
+<div class="mo" id="addOpinionModal">
+  <div class="ms">
+    <div class="mhandle"></div>
+    <div class="mtitle">📝 의견 직접 추가</div>
+    <div class="fg" style="margin-bottom:8px;"><label>이름</label><input type="text" class="fc" id="aoName"></div>
+    <div class="fg" style="margin-bottom:8px;"><label>부서/직책</label><input type="text" class="fc" id="aoDept"></div>
+    <div class="fg" style="margin-bottom:8px;"><label>의견 내용</label><textarea class="fc" id="aoText" rows="4"></textarea></div>
+    <div class="fg" style="margin-bottom:8px;"><label>주요 위험요인</label><input type="text" class="fc" id="aoHazards"></div>
+    <div class="mbtns">
+      <button class="mbtn mb-c" onclick="closeModal('addOpinionModal')">취소</button>
+      <button class="mbtn mb-o" onclick="saveManualOpinion()">추가</button>
+    </div>
+  </div>
+</div>
+
+<div class="mo" id="downloadModal">
+  <div class="ms" style="text-align:center;">
+    <div class="mhandle"></div>
+    <div class="mtitle">💾 다운로드 준비 완료</div>
+    <div style="margin-bottom:15px;font-size:12px;color:var(--gray);">
+      데이터 취합이 완료되었습니다.<br>아래 버튼을 눌러 기기에 저장하세요.
+    </div>
+    <a id="actualDownloadLink" class="mbtn mb-o" style="display:block;text-decoration:none;padding:14px;font-size:14px;" onclick="closeModal('downloadModal')">📥 파일 다운로드 실행</a>
+    <div class="mbtns" style="margin-top:10px;">
+      <button class="mbtn mb-c" onclick="closeModal('downloadModal')">닫기</button>
+    </div>
+  </div>
+</div>
+
+<div class="pvo" id="pvo" onclick="this.classList.remove('show')">
+  <button class="pvc" onclick="event.stopPropagation();document.getElementById('pvo').classList.remove('show')">✕</button>
+  <img id="pvoImg" src="" alt="사진" onclick="event.stopPropagation()">
+</div>
+
+<div class="toast" id="toast"></div>
+<div class="ldo" id="ldo"><div class="spin"></div><div class="ldt" id="ldt">처리 중...</div></div>
+<div class="pdf-wrap" id="pdfWrap"></div>
+
+<script>
+// ═══════════════════════════════════
+// 기본 유틸 & 환경 
+// ═══════════════════════════════════
+const UA=navigator.userAgent;
+const isIOS=/iPad|iPhone|iPod/.test(UA)&&!window.MSStream;
+const isAndroid=/Android/.test(UA);
+const isSafari=/Safari/.test(UA)&&!/Chrome/.test(UA);
+const isChrome=/Chrome/.test(UA)&&!/Chromium/.test(UA);
+const isPWA=window.matchMedia('(display-mode: standalone)').matches||window.navigator.standalone===true;
+const isHTTPS=location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1';
+const hasSpeech=!!(window.SpeechRecognition||window.webkitSpeechRecognition);
+
+function checkEnv(){
+  const el=document.getElementById('envCheck');
+  if(!el)return;
+  el.innerHTML=`
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;">
+      <span>기기:</span><span style="font-weight:700">${isIOS?'iPhone/iPad':isAndroid?'Android':'PC/기타'}</span>
+      <span>브라우저:</span><span style="font-weight:700">${isSafari?'Safari':isChrome?'Chrome':'기타'}</span>
+      <span>HTTPS:</span><span style="font-weight:700;color:${isHTTPS?'#276749':'#c53030'}">${isHTTPS?'✅ 보안연결':'❌ 미적용(카메라차단)'}</span>
+      <span>PWA모드:</span><span style="font-weight:700">${isPWA?'✅ 홈화면앱':'🌐 브라우저'}</span>
+      <span>카메라:</span><span style="font-weight:700;color:${isHTTPS?'#276749':'#c53030'}">${isHTTPS?'✅ 사용가능':'❌ HTTPS 필요'}</span>
+      <span>음성인식:</span><span style="font-weight:700;color:${hasSpeech?'#276749':'#c05621'}">${hasSpeech?'✅ 지원':'⚠️ 직접입력 사용'}</span>
+    </div>
+    ${!isHTTPS?'<div style="margin-top:8px;padding:8px;background:#fff5f5;border-radius:7px;font-size:11px;color:#c53030;font-weight:700;">⚠️ 현재 파일로 열려있어 카메라가 차단됩니다. GitHub Pages 등 HTTPS 서버에서 실행하세요.</div>':''}
+    ${isPWA&&isIOS?'<div style="margin-top:8px;padding:8px;background:#fffbeb;border-radius:7px;font-size:11px;color:#744210;font-weight:700;">⚠️ iOS 홈화면 앱(PWA) 모드입니다. 카메라 문제 시 Safari 브라우저에서 직접 여세요.</div>':''}
+  `;
+}
+
+function showEnvBanner(){
+  const banner=document.getElementById('envBanner');
+  if(!banner)return;
+  if(!isHTTPS){
+    banner.className='env-banner warn';
+    banner.innerHTML='⚠️ 로컬 파일 모드: 카메라·녹음이 차단될 수 있습니다. HTTPS 서버에서 열어주세요. → <strong onclick="switchTab(\'tab-install\',document.querySelectorAll(\'.tab-item\')[6])" style="cursor:pointer;text-decoration:underline;">설치 가이드 보기</strong>';
+  } else if(isPWA&&isIOS){
+    banner.className='env-banner warn';
+    banner.innerHTML='⚠️ iOS 홈화면 앱 모드입니다. 카메라 문제 시 Safari로 직접 접속하세요.';
+  } else {
+    banner.className='env-banner ok';
+    banner.innerHTML='✅ 카메라·마이크 정상 작동 가능 환경입니다.';
+    setTimeout(()=>{banner.style.display='none';},3000);
+  }
+}
+
+const DB_NAME='RiskApp3DB';const STORE='inspections';const AI_KEY='riskAI4';const AS_KEY='riskAS4';
+let db=null;let recTimerInt=null;let recSec=0;let isRec=false;let recognition=null;
+
+let state={
+  id:uid(),title:'',date:'',inspector:'',facility:'영주시가족센터',type:'정기점검',memo:'',
+  items:[],voiceRecords:[],hazardList:[],opinionList:[],
+  createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()
+};
+let ic=0;let asTimer=null;
+
+function uid(){return'r'+Date.now()+'_'+Math.random().toString(36).slice(2,6);}
+function esc(s){if(!s)return'';return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function fmtDate(d){
+  if(!d)return'-';const dt=new Date(d+'T00:00:00');
+  if(isNaN(dt))return String(d);return dt.getFullYear()+'-'+(dt.getMonth()+1)+'-'+dt.getDate();
+}
+function todayISO(){return new Date().toISOString().slice(0,10);}
+function todayFmt(){const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();}
+function showToast(m,dur=2600){const t=document.getElementById('toast');t.textContent=m;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),dur);}
+function showLoad(t='처리 중...'){document.getElementById('ldt').textContent=t;document.getElementById('ldo').classList.add('show');}
+function hideLoad(){document.getElementById('ldo').classList.remove('show');}
+function closeModal(id){document.getElementById(id).classList.remove('show');}
+
+// ═══════════════════════════════════
+// 탭 & 플로팅 버튼 제어
+// ═══════════════════════════════════
+function switchTab(id,btn){
+  document.querySelectorAll('.tab-content').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('.tab-item').forEach(t=>t.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  if(btn) btn.classList.add('active');
+  
+  // 녹음 플로팅 버튼 제어
+  const fab = document.getElementById('fabVoice');
+  if(id==='tab-inspect' || id==='tab-voice'){ fab.classList.add('show'); } 
+  else { fab.classList.remove('show'); }
+
+  if(id==='tab-summary')renderSummary();
+  if(id==='tab-history'){renderHistory();updateAIStatus();}
+  if(id==='tab-hazardlist')renderHazardList();
+  if(id==='tab-opinion')renderOpinionList();
+  if(id==='tab-install')checkEnv();
+}
+
+// ═══════════════════════════════════
+// IndexedDB
+// ═══════════════════════════════════
+function initDB(){
+  return new Promise((res,rej)=>{
+    const r=indexedDB.open(DB_NAME,1);
+    r.onupgradeneeded=e=>{
+      const d=e.target.result;
+      if(!d.objectStoreNames.contains(STORE))d.createObjectStore(STORE,{keyPath:'id'});
+    };
+    r.onsuccess=e=>{db=e.target.result;res(db);};
+    r.onerror=()=>rej(r.error);
+  });
+}
+function dbSave(data){
+  return new Promise((res,rej)=>{
+    if(!db){res();return;}
+    const tx=db.transaction(STORE,'readwrite');
+    tx.objectStore(STORE).put(JSON.parse(JSON.stringify(data)));
+    tx.oncomplete=()=>res();tx.onerror=()=>rej(tx.error);
+  });
+}
+function dbAll(){
+  return new Promise((res,rej)=>{
+    if(!db){res([]);return;}
+    const tx=db.transaction(STORE,'readonly');
+    const r=tx.objectStore(STORE).getAll();
+    r.onsuccess=()=>res(r.result||[]);r.onerror=()=>rej(r.error);
+  });
+}
+function dbDel(id){
+  return new Promise((res,rej)=>{
+    if(!db){res();return;}
+    const tx=db.transaction(STORE,'readwrite');
+    tx.objectStore(STORE).delete(id);
+    tx.oncomplete=()=>res();tx.onerror=()=>rej(tx.error);
+  });
+}
+
+function compress(file,mw=800,q=0.75){
+  return new Promise(res=>{
+    const fr=new FileReader();
+    fr.onload=e=>{
+      const img=new Image();
+      img.onload=()=>{
+        const cv=document.createElement('canvas');
+        let w=img.width,h=img.height;
+        if(w>mw){h=Math.round(h*mw/w);w=mw;}
+        cv.width=w;cv.height=h;
+        cv.getContext('2d').drawImage(img,0,0,w,h);
+        res(cv.toDataURL('image/jpeg',q));
+      };
+      img.onerror=()=>res(null);
+      img.src=e.target.result;
+    };
+    fr.onerror=()=>res(null);
+    fr.readAsDataURL(file);
+  });
+}
+
+async function handleCam(e){
+  const f=e.target.files[0];if(!f)return;
+  showLoad('사진 처리 중...');
+  try{const b=await compress(f);if(b){addItem(b);showToast('📸 항목 생성!');}else{showToast('⚠️ 실패');}}
+  catch(err){} finally{hideLoad();e.target.value='';}
+}
+async function handleGal(e){
+  const fs=Array.from(e.target.files);if(!fs.length)return;
+  showLoad('사진 처리 중...');
+  try{
+    let cnt=0;
+    for(const f of fs){const b=await compress(f);if(b){addItem(b);cnt++;}}
+    showToast(`🖼️ ${cnt}장 추가!`);
+  }catch(err){} finally{hideLoad();e.target.value='';}
+}
+async function handleItemPhoto(e, itemId){
+  const f=e.target.files[0];if(!f)return;
+  showLoad('사진 교체 중...');
+  try{const b=await compress(f);if(b){updatePhoto(itemId,b);showToast('📸 사진 갱신!');}}
+  catch(err){} finally{hideLoad();e.target.value='';}
+}
+
+function updatePhoto(itemId,b64){
+  const it=state.items.find(i=>i.id===itemId);if(!it)return;
+  it.photo=b64; renderPhotoThumb(itemId,b64); updateCardState(itemId); triggerAS();
+}
+function removePhoto(itemId){
+  const it=state.items.find(i=>i.id===itemId);if(!it)return;
+  it.photo=null; renderPhotoThumb(itemId,null); updateCardState(itemId); triggerAS(); showToast('🗑️ 제거');
+}
+function viewPhoto(src){document.getElementById('pvoImg').src=src;document.getElementById('pvo').classList.add('show');}
+function renderPhotoThumb(itemId,photo){
+  const w=document.getElementById('ptw_'+itemId);if(!w)return;
+  if(photo){
+    w.innerHTML=`<img class="pt" src="${photo}" onclick="viewPhoto('${photo}')"><button class="pdel" onclick="event.stopPropagation();removePhoto('${itemId}')" type="button">✕</button><span class="pchk">✓</span>`;
+  }else{
+    w.innerHTML=`<label class="ptp-label"><span class="pi">📷</span><span>사진 추가</span><span style="font-size:9px;">탭하여 촬영</span><input type="file" accept="image/*" capture="environment" onchange="handleItemPhoto(event,'${itemId}')"></label>`;
+  }
+}
+
+// ═══════════════════════════════════
+// AI 광범위 학습 엔진
+// ═══════════════════════════════════
+function getAI(){try{return JSON.parse(localStorage.getItem(AI_KEY)||'{}')||{};}catch{return{};}}
+function saveAI(d){try{localStorage.setItem(AI_KEY,JSON.stringify(d));}catch(e){}}
+
+function learnFromItem(item){
+  const ai=getAI();
+  if(!ai.spaceHazards) ai.spaceHazards={};
+  if(!ai.hazardAccidents) ai.hazardAccidents={};
+  if(!ai.accidentActions) ai.accidentActions={};
+  if(!ai.hazardRisks) ai.hazardRisks={};
+
+  if(item.space && item.hazard){
+    const sp=item.space.trim();
+    if(!ai.spaceHazards[sp]) ai.spaceHazards[sp]=[];
+    if(!ai.spaceHazards[sp].includes(item.hazard)) ai.spaceHazards[sp].push(item.hazard);
+  }
+  if(item.hazard && item.accident){
+    const hz=item.hazard.trim();
+    if(!ai.hazardAccidents[hz]) ai.hazardAccidents[hz]=[];
+    if(!ai.hazardAccidents[hz].includes(item.accident)) ai.hazardAccidents[hz].push(item.accident);
+  }
+  if(item.accident && item.action){
+    const ac=item.accident.trim();
+    if(!ai.accidentActions[ac]) ai.accidentActions[ac]=[];
+    if(!ai.accidentActions[ac].includes(item.action)) ai.accidentActions[ac].push(item.action);
+  }
+  if(item.hazard && item.riskLevel){
+    ai.hazardRisks[item.hazard] = item.riskLevel;
+  }
+  saveAI(ai);
+}
+
+// 기본 DB 포함 제안
+const baseSpaceHazards = {
+  '사무실':['전선 과부하','의자 불량','조명 불량','화재','컴퓨터 모니터 눈부심'],
+  '상담실':['단독 근무 위험','폭력적 이용자','밀폐 공간'],
+  '강당':['바닥 미끄러움','음향장비 감전','무거운 물건 이동'],
+  '주방':['가스 누출','화상','칼 상해','미끄러운 바닥'],
+  '계단':['낙상','손잡이 파손','조명 불량'],
+  '화장실':['미끄러운 바닥','낙상','환기 불량'],
+};
+const baseHazardAccidents = {
+  '전선 과부하':['화재','감전'], '미끄러운 바닥':['낙상','골절','타박상'],
+  '가스 누출':['폭발','화재','질식'], '물건 적치':['충돌','넘어짐','낙하물 맞음'],
+  '칼 상해':['절단','자상','출혈'], '단독 근무 위험':['폭행','고립','응급처치 지연']
+};
+const baseAccidentActions = {
+  '화재':['소화기 비치','경보기 점검','누전차단기 교체','가연물 제거','비상구 확보'],
+  '감전':['접지 불량 개선','절연 장갑 착용','노출 전선 정리','누전차단기 테스트'],
+  '낙상':['미끄럼 방지 매트 설치','안전표지판 부착','바닥 물기 즉시 제거','계단 논슬립 설치'],
+  '폭발':['가스누설경보기 설치','환기구 개방','정기 가스 점검'],
+  '폭행':['비상벨 설치','2인 1조 근무','CCTV 확충']
+};
+
+function getAISugg(type, key){
+  if(!key) return [];
+  const ai=getAI(); const k=key.trim();
+  let base=[], known=[];
+  
+  if(type==='hazard'){
+    known=(ai.spaceHazards&&ai.spaceHazards[k])||[];
+    for(const[bk,bv]of Object.entries(baseSpaceHazards)){if(k.includes(bk)||bk.includes(k))base=[...base,...bv];}
+  }else if(type==='accident'){
+    known=(ai.hazardAccidents&&ai.hazardAccidents[k])||[];
+    for(const[bk,bv]of Object.entries(baseHazardAccidents)){if(k.includes(bk)||bk.includes(k))base=[...base,...bv];}
+  }else if(type==='action'){
+    known=(ai.accidentActions&&ai.accidentActions[k])||[];
+    for(const[bk,bv]of Object.entries(baseAccidentActions)){if(k.includes(bk)||bk.includes(k))base=[...base,...bv];}
+  }
+  return [...new Set([...known,...base])].slice(0,6);
+}
+
+function getAIRiskSugg(hazard){
+  if(!hazard) return '';
+  const ai=getAI();
+  if(ai.hazardRisks && ai.hazardRisks[hazard]) return ai.hazardRisks[hazard];
+  const h=hazard.trim();
+  if(h.includes('폭발')||h.includes('추락')||h.includes('절단')) return '매우높음';
+  if(h.includes('화재')||h.includes('감전')||h.includes('협착')) return '높음';
+  if(h.includes('미끄러')||h.includes('충돌')||h.includes('과부하')) return '보통';
+  return '낮음';
+}
+
+function updateAIStatus(){
+  const ai=getAI();
+  const el=document.getElementById('aiLearningStatus');
+  if(el)el.textContent=`공간패턴: ${Object.keys(ai.spaceHazards||{}).length} | 위험-사고: ${Object.keys(ai.hazardAccidents||{}).length} | 사고-대책: ${Object.keys(ai.accidentActions||{}).length}`;
+}
+function clearAILearning(){
+  if(!confirm('AI 학습 데이터를 초기화하시겠습니까?'))return;
+  localStorage.removeItem(AI_KEY);updateAIStatus();showToast('🗑️ AI 초기화 완료');
+}
+
+// ═══════════════════════════════════
+// 점검 항목
+// ═══════════════════════════════════
+function addItem(photo){
+  ic++;
+  const item={
+    id:'item_'+Date.now()+'_'+ic,num:state.items.length+1,
+    photo:photo||null,space:'',hazard:'',accident:'',action:'',
+    riskLevel:'',completed:false,createdAt:new Date().toISOString()
+  };
+  state.items.push(item);
+  renderItem(item);
+  const es=document.getElementById('emptyState');if(es)es.style.display='none';
+  updateProg();triggerAS();
+  setTimeout(()=>{const el=document.getElementById('ic_'+item.id);if(el)el.scrollIntoView({behavior:'smooth',block:'nearest'});},150);
+}
+
+function renderItem(item){
+  const list=document.getElementById('itemList');
+  const div=document.createElement('div');
+  div.className='icard'+(item.photo?' has-photo':'')+(item.completed?' completed':'');
+  div.id='ic_'+item.id;
+
+  div.innerHTML=`
+    <div class="item-hdr">
+      <div class="item-num">${item.num}</div>
+      <div class="item-hdr-title">점검항목 #${item.num}</div>
+      <span class="ist" onclick="qComplete('${item.id}')">${item.completed?'✅':'⬜'}</span>
+      <button class="del-btn" onclick="delItem('${item.id}')" type="button">🗑️</button>
+    </div>
+    <div class="item-body">
+      <div class="pir">
+        <div class="ptw" id="ptw_${item.id}"></div>
+        <div class="ifields">
+          <div>
+            <div class="flabel">🏢 공간/구역</div>
+            <input type="text" class="finput" id="sp_${item.id}" value="${esc(item.space)}" placeholder="예: 사무실, 주방..." oninput="updateF('${item.id}','space',this.value)">
+          </div>
+          <div>
+            <div class="flabel">⚠️ 위험요인</div>
+            <textarea class="finput" id="hz_${item.id}" placeholder="예: 전선 과부하..." oninput="updateF('${item.id}','hazard',this.value)">${esc(item.hazard)}</textarea>
+          </div>
+          <div id="sugg_hz_${item.id}"></div>
+          
+          <div>
+            <div class="flabel">💥 발생 가능 사고</div>
+            <input type="text" class="finput" id="ac_${item.id}" value="${esc(item.accident)}" placeholder="예: 화재, 감전..." oninput="updateF('${item.id}','accident',this.value)">
+          </div>
+          <div id="sugg_ac_${item.id}"></div>
+        </div>
+      </div>
+      <div style="margin-bottom:9px;">
+        <div class="flabel">🔧 개선 대책</div>
+        <textarea class="finput" id="act_${item.id}" placeholder="예: 누전차단기 교체..." oninput="updateF('${item.id}','action',this.value)">${esc(item.action)}</textarea>
+        <div id="sugg_act_${item.id}"></div>
+      </div>
+      <div>
+        <div class="flabel">📊 위험도 <span id="sugg_risk_${item.id}"></span></div>
+        <div class="rrow">
+          <button class="rbtn rl-low ${item.riskLevel==='낮음'?'selected':''}" onclick="setRL('${item.id}','낮음',this)" type="button">🟢낮음</button>
+          <button class="rbtn rl-mid ${item.riskLevel==='보통'?'selected':''}" onclick="setRL('${item.id}','보통',this)" type="button">🟡보통</button>
+          <button class="rbtn rl-high ${item.riskLevel==='높음'?'selected':''}" onclick="setRL('${item.id}','높음',this)" type="button">🔴높음</button>
+          <button class="rbtn rl-very ${item.riskLevel==='매우높음'?'selected':''}" onclick="setRL('${item.id}','매우높음',this)" type="button">⛔매우높음</button>
+        </div>
+      </div>
+    </div>
+    <div class="ifoot">
+      <label class="cchk"><input type="checkbox" ${item.completed?'checked':''} onchange="setComp('${item.id}',this.checked)"><span id="badge_${item.id}">${item.completed?'✅완료':'⏳미완료'}</span></label>
+      <div style="flex:1"></div>
+      <label class="ifoot-cam-label">📷 촬영<input type="file" accept="image/*" capture="environment" onchange="handleItemPhoto(event,'${item.id}')"></label>
+    </div>
+  `;
+  list.appendChild(div);
+  renderPhotoThumb(item.id,item.photo);
+  refreshAllSugg(item.id);
+}
+
+function updateF(itemId,field,val){
+  const it=state.items.find(i=>i.id===itemId);
+  if(it){ it[field]=val; triggerAS(); refreshAllSugg(itemId); }
+}
+
+function refreshAllSugg(itemId){
+  const it=state.items.find(i=>i.id===itemId);if(!it)return;
+  
+  // Hazard Suggestion
+  const hS=getAISugg('hazard', it.space);
+  const hEl=document.getElementById('sugg_hz_'+itemId);
+  if(hEl) hEl.innerHTML=hS.length?`<div class="ai-suggest"><div class="ai-suggest-title">🤖 위험요인 추천</div><div>${hS.map(s=>`<span class="ai-chip" onclick="applySugg('${itemId}','hazard','${esc(s)}')">${esc(s)}</span>`).join('')}</div></div>`:'';
+
+  // Accident Suggestion
+  const aS=getAISugg('accident', it.hazard);
+  const aEl=document.getElementById('sugg_ac_'+itemId);
+  if(aEl) aEl.innerHTML=aS.length?`<div class="ai-suggest"><div class="ai-suggest-title">🤖 발생가능사고 추천</div><div>${aS.map(s=>`<span class="ai-chip" onclick="applySugg('${itemId}','accident','${esc(s)}')">${esc(s)}</span>`).join('')}</div></div>`:'';
+
+  // Action Suggestion
+  const actS=getAISugg('action', it.accident);
+  const actEl=document.getElementById('sugg_act_'+itemId);
+  if(actEl) actEl.innerHTML=actS.length?`<div class="ai-suggest"><div class="ai-suggest-title">🤖 개선대책 추천</div><div>${actS.map(s=>`<span class="ai-chip" onclick="applySugg('${itemId}','action','${esc(s)}')">${esc(s)}</span>`).join('')}</div></div>`:'';
+
+  // Risk Suggestion
+  const rS=getAIRiskSugg(it.hazard);
+  const rEl=document.getElementById('sugg_risk_'+itemId);
+  if(rEl){
+    if(rS && !it.riskLevel) rEl.innerHTML=`<span class="ai-risk-sugg" onclick="applyRiskSugg('${itemId}','${rS}')">🤖 추천: ${rS}</span>`;
+    else rEl.innerHTML='';
+  }
+}
+
+function applySugg(itemId, field, val){
+  const it=state.items.find(i=>i.id===itemId);if(!it)return;
+  const el=document.getElementById((field==='hazard'?'hz_':field==='accident'?'ac_':'act_')+itemId);
+  if(el){ el.value=el.value?(el.value+', '+val):val; updateF(itemId,field,el.value); }
+}
+
+function applyRiskSugg(itemId, level){
+  const wrapper = document.getElementById('ic_'+itemId);
+  if(!wrapper) return;
+  const btns = wrapper.querySelectorAll('.rbtn');
+  btns.forEach(b => {
+    if(b.textContent.includes(level)) setRL(itemId, level, b);
+  });
+}
+
+function setRL(itemId,level,btn){
+  const it=state.items.find(i=>i.id===itemId);if(!it)return;
+  it.riskLevel=level;
+  btn.closest('.rrow').querySelectorAll('.rbtn').forEach(b=>b.classList.remove('selected'));
+  btn.classList.add('selected');
+  updateCardState(itemId);triggerAS();refreshAllSugg(itemId);
+}
+
+function setComp(itemId,chk){
+  const it=state.items.find(i=>i.id===itemId);if(!it)return;
+  it.completed=chk;
+  const badge=document.getElementById('badge_'+itemId);
+  if(badge){badge.className='cbadge '+(chk?'b-done':'b-pend');badge.textContent=chk?'✅완료':'⏳미완료';}
+  const ist=document.querySelector('#ic_'+itemId+' .ist');if(ist)ist.textContent=chk?'✅':'⬜';
+  updateCardState(itemId);updateProg();triggerAS();
+}
+function qComplete(itemId){
+  const it=state.items.find(i=>i.id===itemId);if(!it)return;
+  const cb=document.querySelector('#ic_'+itemId+' .cchk input');
+  if(cb){cb.checked=!it.completed;setComp(itemId,cb.checked);}
+}
+function updateCardState(itemId){
+  const it=state.items.find(i=>i.id===itemId);if(!it)return;
+  const card=document.getElementById('ic_'+itemId);if(!card)return;
+  card.className='icard';
+  if(it.photo)card.classList.add('has-photo');
+  if(it.completed)card.classList.add('completed');
+  if(it.riskLevel==='높음'||it.riskLevel==='매우높음')card.classList.add('high-risk');
+}
+function delItem(itemId){
+  if(!confirm('삭제하시겠습니까?'))return;
+  state.items=state.items.filter(i=>i.id!==itemId);
+  const el=document.getElementById('ic_'+itemId);if(el)el.remove();
+  renumber();updateProg();triggerAS();
+  if(!state.items.length){const es=document.getElementById('emptyState');if(es)es.style.display='';}
+}
+function renumber(){
+  state.items.forEach((it,i)=>{
+    it.num=i+1;
+    const n=document.querySelector('#ic_'+it.id+' .item-num');
+    const t=document.querySelector('#ic_'+it.id+' .item-hdr-title');
+    if(n)n.textContent=it.num;if(t)t.textContent='점검항목 #'+it.num;
+  });
+}
+function updateProg(){
+  const total=state.items.length,done=state.items.filter(i=>i.completed).length;
+  const pct=total>0?Math.round(done/total*100):0;
+  document.getElementById('progText').textContent=`${done} / ${total} (${pct}%)`;
+  document.getElementById('progBar').style.width=pct+'%';
+}
+
+// ═══════════════════════════════════
+// 녹음 (음성 인식)
+// ═══════════════════════════════════
+function initVoiceUI(){
+  const fallback=document.getElementById('voiceFallback');
+  if(!hasSpeech){
+    if(fallback)fallback.style.display='block';
+    const recBtn=document.getElementById('recBtn');
+    if(recBtn){recBtn.className='rec-btn nosupport';recBtn.textContent='⌨️';}
+    document.getElementById('recStatus').textContent='직접 입력 모드';
+  }
+}
+
+function toggleRecording(){
+  if(!hasSpeech){showToast('⚠️ 음성인식 미지원 환경. 직접 입력하세요.');return;}
+  if(!isRec)startRec();else stopRec();
+}
+
+function startRec(){
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR) return;
+  isRec=true; recognition=new SR();
+  recognition.lang='ko-KR';recognition.continuous=true;recognition.interimResults=true;
+  recognition.onresult=e=>{
+    let final='';
+    for(let i=e.resultIndex;i<e.results.length;i++){
+      if(e.results[i].isFinal)final+=e.results[i][0].transcript;
+    }
+    const box=document.getElementById('transcriptBox');
+    if(final){const cur=box.value;box.value=(cur&&!cur.includes('여기에 음성이 자동 변환')?cur:'')+final;}
+  };
+  recognition.onerror=e=>{}; recognition.onend=()=>{if(isRec)try{recognition.start();}catch(e){}};
+  try{recognition.start();}catch(e){showToast('마이크 권한 필요');isRec=false;return;}
+  
+  const btn=document.getElementById('recBtn');
+  btn.className='rec-btn recording';btn.textContent='⏹️';
+  document.getElementById('recStatus').textContent='🔴 녹음 중...';
+  
+  const fab=document.getElementById('fabVoice');
+  fab.classList.add('recording');
+  
+  recSec=0;
+  recTimerInt=setInterval(()=>{
+    recSec++;const m=String(Math.floor(recSec/60)).padStart(2,'0'),s=String(recSec%60).padStart(2,'0');
+    document.getElementById('recTimer').textContent=m+':'+s;
+  },1000);
+}
+
+function stopRec(){
+  isRec=false;
+  if(recognition)try{recognition.stop();}catch(e){}
+  clearInterval(recTimerInt);
+  
+  const btn=document.getElementById('recBtn');
+  btn.className='rec-btn idle';btn.textContent='🎙️';
+  document.getElementById('recStatus').textContent='녹음 완료. 저장하세요.';
+  
+  const fab=document.getElementById('fabVoice');
+  fab.classList.remove('recording');
+}
+
+function clearTranscript(){
+  document.getElementById('transcriptBox').value='';
+  document.getElementById('recTimer').textContent='00:00';
+  document.getElementById('recStatus').textContent='녹음 준비 완료';
+  recSec=0;
+}
+
+function saveVoiceRecord(){
+  const text=document.getElementById('transcriptBox').value.trim();
+  if(!text){showToast('⚠️ 내용 없음');return;}
+  const extracted=extractHazards(text);
+  const rec={
+    id:'vr_'+Date.now(),name:document.getElementById('voiceName').value.trim()||'미상',
+    dept:document.getElementById('voiceDept').value.trim()||'',text,duration:recSec,
+    extractedHazards:extracted,createdAt:new Date().toISOString()
+  };
+  state.voiceRecords.push(rec);
+  renderVoiceList();clearTranscript();triggerAS();showToast('💾 저장 & 분석 완료!');
+}
+
+function extractHazards(text){
+  const kw=['미끄러','낙상','화재','감전','폭발','화상','절단','추락','충돌','소음','폭력','누출','과부하'];
+  const res=new Set();
+  kw.forEach(k=>{if(text.includes(k))res.add(k+' 관련 위험');});
+  return[...res].slice(0,5);
+}
+
+function renderVoiceList(){
+  const el=document.getElementById('voiceList');
+  if(!state.voiceRecords.length){el.innerHTML='<div class="empty"><div class="ei">🎙️</div><div class="et">기록 없음</div></div>';return;}
+  el.innerHTML=state.voiceRecords.map(r=>`
+    <div class="voice-item">
+      <div class="vi-header">
+        <span class="vi-icon">🎙️</span>
+        <div class="vi-info">
+          <div class="vi-time">${esc(r.name)} (${esc(r.dept||'-')})</div>
+        </div>
+        <button class="vi-del" onclick="delVoice('${r.id}')" type="button">🗑️</button>
+      </div>
+      <div class="vi-text">${esc(r.text)}</div>
+      ${r.extractedHazards.length?`<div class="vi-auto-gen">🤖 자동 추출: ${r.extractedHazards.join(', ')}</div>`:''}
+    </div>
+  `).join('');
+}
+function delVoice(id){state.voiceRecords=state.voiceRecords.filter(r=>r.id!==id);renderVoiceList();triggerAS();}
+
+// ═══════════════════════════════════
+// 위험요인 목록표 / 청취기록지
+// ═══════════════════════════════════
+function buildHazardList(){
+  const existing=new Set(state.hazardList.map(h=>h.hazard));
+  let added=0;
+  state.items.forEach(item=>{
+    if(item.hazard&&!existing.has(item.hazard)){
+      state.hazardList.push({
+        id:'h_'+Date.now()+'_'+added, no:state.hazardList.length+1,
+        space:item.space||'-',hazard:item.hazard,accident:item.accident||'',
+        riskLevel:item.riskLevel||'보통',finder:state.inspector||'',
+        date:fmtDate(item.createdAt.slice(0,10)), source:'inspect', action:item.action||''
+      });
+      existing.add(item.hazard); added++;
+      learnFromItem(item); // 통합 AI 학습
+    }
+  });
+  state.voiceRecords.forEach(vr=>{
+    vr.extractedHazards.forEach(h=>{
+      if(h&&!existing.has(h)){
+        state.hazardList.push({
+          id:'h_v_'+Date.now()+'_'+added, no:state.hazardList.length+1,
+          space:'(녹음)',hazard:h,accident:'',riskLevel:'보통',finder:vr.name||'',
+          date:fmtDate(vr.createdAt.slice(0,10)), source:'voice', action:''
+        });
+        existing.add(h); added++;
+      }
+    });
+  });
+  state.hazardList.forEach((h,i)=>h.no=i+1);
+  renderHazardList();triggerAS();showToast(`⚠️ ${added}개 추가!`);
+}
+
+function renderHazardList(){
+  const wrap=document.getElementById('hazardListWrap');
+  if(!state.hazardList.length){wrap.innerHTML='<div class="empty">비어있음</div>';return;}
+  const rlc={'낮음':'rb-l','보통':'rb-m','높음':'rb-h','매우높음':'rb-v'};
+  wrap.innerHTML=`<table class="list-tbl">
+    <thead><tr><th>No.</th><th>공간</th><th>위험요인</th><th>위험도</th><th>삭제</th></tr></thead>
+    <tbody>${state.hazardList.map(h=>`<tr>
+      <td>${h.no}</td><td>${esc(h.space)}</td><td>${esc(h.hazard)}</td>
+      <td><span class="risk-badge ${rlc[h.riskLevel]||'rb-m'}">${h.riskLevel||'보통'}</span></td>
+      <td><button onclick="delHazard('${h.id}')" type="button" class="del-btn">삭제</button></td>
+    </tr>`).join('')}</tbody>
+  </table>`;
+}
+function delHazard(id){state.hazardList=state.hazardList.filter(h=>h.id!==id);renderHazardList();triggerAS();}
+function addManualHazard(){document.getElementById('addHazardModal').classList.add('show');}
+function saveManualHazard(){
+  state.hazardList.push({
+    id:'h_'+Date.now(), no:state.hazardList.length+1,
+    space:document.getElementById('ahSpace').value, hazard:document.getElementById('ahHazard').value,
+    accident:document.getElementById('ahAccident').value, riskLevel:document.getElementById('ahRisk').value,
+    finder:document.getElementById('ahFinder').value, date:todayFmt(), source:'manual', action:''
+  });
+  renderHazardList();triggerAS();closeModal('addHazardModal');
+  ['ahSpace','ahHazard','ahAccident','ahFinder'].forEach(id=>document.getElementById(id).value='');
+}
+
+function buildOpinionDoc(){
+  state.voiceRecords.forEach(vr=>{
+    if(!state.opinionList.find(o=>o.voiceId===vr.id)){
+      state.opinionList.push({
+        id:'op_'+Date.now(), voiceId:vr.id, name:vr.name, dept:vr.dept, date:fmtDate(vr.createdAt.slice(0,10)),
+        mainHazards:vr.extractedHazards, opinionText:vr.text, signed:false
+      });
+    }
+  });
+  renderOpinionList();triggerAS();showToast('📝 생성 완료!');
+}
+
+function renderOpinionList(){
+  const el=document.getElementById('opinionList');
+  if(!state.opinionList.length){el.innerHTML='<div class="empty">기록 없음</div>';return;}
+  el.innerHTML=state.opinionList.map(o=>`
+    <div class="opn-card">
+      <div class="opn-name">👤 ${esc(o.name)} <button onclick="delOpinion('${o.id}')" type="button" class="del-btn" style="float:right;">삭제</button></div>
+      <div class="opn-text">${esc(o.opinionText)}</div>
+      <label class="cchk" style="margin-top:5px;"><input type="checkbox" ${o.signed?'checked':''} onchange="setOpinionSigned('${o.id}',this.checked)"><span>${o.signed?'✅ 서명완료':'☐ 미서명'}</span></label>
+    </div>
+  `).join('');
+}
+function setOpinionSigned(id,chk){const o=state.opinionList.find(o=>o.id===id);if(o){o.signed=chk;triggerAS();}}
+function delOpinion(id){state.opinionList=state.opinionList.filter(o=>o.id!==id);renderOpinionList();triggerAS();}
+function addManualOpinion(){document.getElementById('addOpinionModal').classList.add('show');}
+function saveManualOpinion(){
+  state.opinionList.push({
+    id:'op_'+Date.now(), name:document.getElementById('aoName').value, dept:document.getElementById('aoDept').value,
+    date:todayFmt(), opinionText:document.getElementById('aoText').value, 
+    mainHazards:document.getElementById('aoHazards').value.split(','), signed:false
+  });
+  renderOpinionList();triggerAS();closeModal('addOpinionModal');
+}
+
+// ═══════════════════════════════════
+// 기록 삭제 & 백업 (수정 완비)
+// ═══════════════════════════════════
+async function renderHistory(){
+  const el=document.getElementById('historyList');
+  try{
+    let recs=db?await dbAll().catch(()=>[]):[];
+    if(!recs.length) recs=JSON.parse(localStorage.getItem('riskapp_recs4')||'[]');
+    recs.sort((a,b)=>new Date(b.updatedAt)-new Date(a.updatedAt));
+    if(!recs.length){el.innerHTML='<div class="empty">저장된 기록 없음</div>';return;}
+    el.innerHTML=recs.map(r=>`
+      <div class="hcard">
+        <span style="font-size:20px;">📋</span>
+        <div class="hi">
+          <div class="ht">${esc(r.title||'제목없음')}</div>
+          <div class="hm">📅 ${fmtDate(r.date)} | 📊 ${(r.items||[]).length}항목</div>
+        </div>
+        <div>
+          <button class="hcbtn hcl" onclick="loadRecord('${r.id}')" type="button">불러오기</button>
+          <button class="hcbtn hcd" onclick="delRecord('${r.id}')" type="button">삭제</button>
+        </div>
+      </div>
+    `).join('');
+  }catch(e){}
+}
+
+async function loadRecord(id){
+  showLoad('불러오는 중...');
+  try{
+    let data=null;
+    if(db) data=await new Promise((res,rej)=>{const r=db.transaction(STORE,'readonly').objectStore(STORE).get(id);r.onsuccess=()=>res(r.result);r.onerror=rej;}).catch(()=>null);
+    if(!data) data=JSON.parse(localStorage.getItem('riskapp_full4_'+id));
+    if(data){applyData(data);switchTab('tab-inspect',document.querySelector('.tab-item'));showToast('✅ 불러오기 완료!');}
+  }catch(e){}finally{hideLoad();}
+}
+
+function delRecord(id){
+  // iOS에서 async 내부 confirm이 먹통이 되는 현상을 우회
+  if(confirm('이 기록을 영구히 삭제하시겠습니까?')){
+    executeDelete(id);
+  }
+}
+
+async function executeDelete(id){
+  showLoad('삭제 중...');
+  try{
+    if(db) await dbDel(id).catch(e=>console.warn(e));
+  }catch(e){}
+  try{
+    // 로컬스토리지 완벽 제거
+    localStorage.removeItem('riskapp_full4_'+id);
+    const ls=JSON.parse(localStorage.getItem('riskapp_recs4')||'[]');
+    localStorage.setItem('riskapp_recs4',JSON.stringify(ls.filter(r=>r.id!==id)));
+  }catch(e){}
+  
+  await renderHistory();
+  hideLoad();
+  showToast('🗑️ 삭제 완료');
+}
+
+// ═══════════════════════════════════
+// 저장 & 내보내기 (수정 완비)
+// ═══════════════════════════════════
+function syncInfo(){
+  state.date=document.getElementById('inspDate').value;
+  state.inspector=document.getElementById('inspector').value;
+  state.facility=document.getElementById('facilityName').value;
+  state.type=document.getElementById('inspType').value;
+  state.memo=document.getElementById('inspMemo').value;
+}
+
+async function saveAll(){
+  syncInfo();state.updatedAt=new Date().toISOString();
+  if(!state.title)state.title=(state.facility||'순회점검')+' '+fmtDate(state.date||todayISO());
+  try{
+    if(db) await dbSave(state);
+    const ls=JSON.parse(localStorage.getItem('riskapp_recs4')||'[]');
+    const sum={id:state.id,title:state.title,date:state.date,items:state.items,updatedAt:state.updatedAt};
+    const idx=ls.findIndex(r=>r.id===state.id);
+    if(idx>=0)ls[idx]=sum;else ls.unshift(sum);
+    localStorage.setItem('riskapp_recs4',JSON.stringify(ls.slice(0,50)));
+    showToast('💾 저장 완료!');
+  }catch(e){
+    try{localStorage.setItem('riskapp_full4_'+state.id,JSON.stringify(state));showToast('💾 로컬 저장 완료');}
+    catch(e2){}
+  }
+}
+
+function triggerAS(){
+  syncInfo();updateProg();
+  if(asTimer)clearTimeout(asTimer);
+  asTimer=setTimeout(saveAll,60000);
+  try{localStorage.setItem(AS_KEY,JSON.stringify(state));}catch(e){}
+}
+
+function exportJSON(){
+  syncInfo();
+  const json=JSON.stringify(state,null,2);
+  const blob=new Blob([json],{type:'application/json'});
+  const url=URL.createObjectURL(blob);
+  
+  const dlBtn = document.getElementById('actualDownloadLink');
+  dlBtn.href = url;
+  const ds=(state.date||todayISO()).replace(/-/g,'');
+  dlBtn.download = `순회점검_${(state.facility||'점검').replace(/\s/g,'')}_${ds}.json`;
+  
+  document.getElementById('downloadModal').classList.add('show');
+  showToast('💽 다운로드 준비 완료!');
+}
+
+async function exportBackup(){
+  showLoad('백업 데이터 취합 중...');
+  try{
+    let recs=[];
+    if(db) recs=await dbAll().catch(()=>[]);
+    if(!recs.length){
+      const ls=JSON.parse(localStorage.getItem('riskapp_recs4')||'[]');
+      for(const l of ls){
+        const full=JSON.parse(localStorage.getItem('riskapp_full4_'+l.id)||'null');
+        if(full) recs.push(full);
+      }
+    }
+    const json=JSON.stringify({version:4,exportedAt:new Date().toISOString(),records:recs});
+    const blob=new Blob([json],{type:'application/json'});
+    const url=URL.createObjectURL(blob);
+    
+    // iOS 다운로드 차단 정책 우회를 위해 실제 <a> 태그를 사용자가 클릭하게 모달을 띄움
+    const dlBtn = document.getElementById('actualDownloadLink');
+    dlBtn.href = url;
+    dlBtn.download = `위험성평가_전체백업_${todayISO()}.json`;
+    
+    hideLoad();
+    document.getElementById('downloadModal').classList.add('show');
+  }catch(e){hideLoad(); showToast('⚠️ 백업 실패');}
+}
+
+// ═══════════════════════════════════
+// 누락 복구 함수 (요약, 공유, 불러오기)
+// ═══════════════════════════════════
+function renderSummary(){
+  const its=state.items;
+  const t=its.length,d=its.filter(i=>i.completed).length,p=its.filter(i=>i.photo).length,h=its.filter(i=>i.riskLevel==='높음'||i.riskLevel==='매우높음').length;
+  document.getElementById('summaryStats').innerHTML=`
+    <div class="scard sc-t"><div class="sn">${t}</div><div class="sl">전체 항목</div></div>
+    <div class="scard sc-d"><div class="sn">${d}</div><div class="sl">완료 항목</div></div>
+    <div class="scard sc-p"><div class="sn">${p}</div><div class="sl">사진 첨부</div></div>
+    <div class="scard sc-h"><div class="sn">${h}</div><div class="sl">고위험 항목</div></div>
+  `;
+  const cls={'낮음':'rb-l','보통':'rb-m','높음':'rb-h','매우높음':'rb-v'};
+  document.getElementById('sumBody').innerHTML=!its.length
+    ?'<tr><td colspan="7" style="text-align:center;padding:16px;color:#a0aec0;">점검 항목 없음</td></tr>'
+    :its.map(it=>`<tr>
+      <td>${it.num}</td>
+      <td>${esc(it.space)||'<span style="color:#a0aec0">미입력</span>'}</td>
+      <td>${esc(it.hazard)||'<span style="color:#a0aec0">미입력</span>'}</td>
+      <td>${esc(it.accident)||'<span style="color:#a0aec0">미입력</span>'}</td>
+      <td>${it.riskLevel?`<span class="risk-badge ${cls[it.riskLevel]}">${it.riskLevel}</span>`:'-'}</td>
+      <td>${it.photo?'📸':'<span style="color:#a0aec0">없음</span>'}</td>
+      <td>${it.completed?'✅':'⏳'}</td>
+    </tr>`).join('');
+}
+
+function loadJSON(event){
+  const f=event.target.files[0];if(!f)return;
+  showLoad('파일 불러오는 중...');
+  const fr=new FileReader();
+  fr.onload=e=>{
+    try{const data=JSON.parse(e.target.result);if(!data.items)throw new Error('올바른 파일 아님');applyData(data);showToast('✅ 파일 불러오기 완료!');}
+    catch(err){showToast('⚠️ 파일 오류: '+err.message);}
+    finally{hideLoad();event.target.value='';}
+  };
+  fr.readAsText(f);
+}
+
+function importBackup(event){
+  const f=event.target.files[0];if(!f)return;
+  showLoad('복원 중...');
+  const fr=new FileReader();
+  fr.onload=async e=>{
+    try{
+      const backup=JSON.parse(e.target.result);
+      if(!backup.records)throw new Error('올바른 백업 파일 아님');
+      for(const r of backup.records)await dbSave(r);
+      renderHistory();showToast(`✅ ${backup.records.length}개 기록 복원!`);
+    }catch(err){showToast('⚠️ 복원 실패: '+err.message);}
+    finally{hideLoad();event.target.value='';}
+  };
+  fr.readAsText(f);
+}
+
+async function shareData(){
+  syncInfo();
+  const text=`📋 위험성평가 순회점검 결과\n시설: ${state.facility}\n일자: ${fmtDate(state.date)}\n점검자: ${state.inspector}\n전체: ${state.items.length}항목 | 완료: ${state.items.filter(i=>i.completed).length}항목`;
+  if(navigator.share){try{await navigator.share({title:'위험성평가 순회점검',text});showToast('✅ 공유!');}catch(e){if(e.name!=='AbortError')showToast('⚠️ 공유 실패');}}
+  else{try{await navigator.clipboard.writeText(text);showToast('📋 클립보드 복사!');}catch{showToast('⚠️ 공유 미지원');}}
+}
+
+function openNewModal(){document.getElementById('nDate').value=todayISO();document.getElementById('newModal').classList.add('show');}
+function startNew(){
+  state={id:uid(),title:'',date:todayISO(),inspector:'',facility:'',type:'정기점검',memo:'',items:[],voiceRecords:[],hazardList:[],opinionList:[],createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()};
+  ic=0; document.getElementById('itemList').innerHTML=''; updateProg(); closeModal('newModal'); switchTab('tab-inspect',document.querySelector('.tab-item'));
+}
+
+// ═══════════════════════════════════
+// PDF 생성 (1페이지 1항목 꽉 찬 출력)
+// ═══════════════════════════════════
+function showPDFMenu(){document.getElementById('pdfMenuModal').classList.add('show');}
+
+async function genPDF(type){
+  syncInfo();showLoad('PDF 생성 중...(잠시 기다려 주세요)');
+  const wrap=document.getElementById('pdfWrap');
+  wrap.style.display='block';
+  try{
+    const rlm={'낮음':'#c6f6d5','보통':'#fefcbf','높음':'#fed7d7','매우높음':'#f8b4b4'};
+    const rlt={'낮음':'#276749','보통':'#744210','높음':'#9b2c2c','매우높음':'#742a2a'};
+    
+    if(type==='inspect') wrap.innerHTML=buildInspectPDF(rlm,rlt);
+    else if(type==='hazard') wrap.innerHTML=buildHazardPDF(rlm,rlt);
+    else if(type==='opinion') wrap.innerHTML=buildOpinionPDF();
+    else wrap.innerHTML=buildInspectPDF(rlm,rlt)+buildHazardPDF(rlm,rlt)+buildOpinionPDF();
+    
+    await new Promise(r=>setTimeout(r,700));
+    
+    // A4 비율 정확한 렌더링
+    const canvas=await html2canvas(wrap,{scale:1.5,useCORS:true,allowTaint:true,backgroundColor:'#fff',logging:false});
+    const {jsPDF}=window.jspdf;
+    const pdf=new jsPDF({orientation:'portrait',unit:'px',format:[794, 1122]});
+    
+    // 1페이지씩 정확히 자르기 (1122px)
+    const pageHeight = 1122 * 1.5; // scale 보정
+    let y = 0;
+    while(y < canvas.height){
+      if(y > 0) pdf.addPage();
+      
+      const pageCanvas = document.createElement('canvas');
+      pageCanvas.width = canvas.width;
+      pageCanvas.height = pageHeight;
+      const ctx = pageCanvas.getContext('2d');
+      ctx.fillStyle = "white";
+      ctx.fillRect(0,0,pageCanvas.width,pageCanvas.height);
+      ctx.drawImage(canvas, 0, y, canvas.width, Math.min(pageHeight, canvas.height - y), 0, 0, canvas.width, Math.min(pageHeight, canvas.height - y));
+      
+      pdf.addImage(pageCanvas.toDataURL('image/jpeg', 0.9), 'JPEG', 0, 0, 794, 1122);
+      y += pageHeight;
+    }
+    
+    pdf.save(`위험성평가_보고서_${todayISO()}.pdf`);
+    showToast('📄 PDF 저장 완료!');
+  }catch(e){showToast('⚠️ PDF 오류: '+e.message);}
+  finally{wrap.style.display='none';wrap.innerHTML='';hideLoad();}
+}
+
+function pdfDt(){return new Date().toLocaleString('ko-KR').replace(/\s*\([^)]*\)/g,'').trim();}
+
+// 누락 복구 함수: 순회점검표 PDF 
+function buildInspectPDF(rlm,rlt){
+  const d=state;
+  const items=d.items.map(it=>`
+    <div class="pdf-item">
+      <div class="pdf-item-h">
+        <span style="background:#2b6cb0;color:white;width:20px;height:20px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:900;margin-right:5px;">${it.num}</span>
+        점검항목 #${it.num}&nbsp;<span style="margin-left:auto;font-size:11px;">${it.completed?'✅ 완료':'⏳ 미완료'}</span>
+      </div>
+      <div class="pdf-item-b">
+        <div class="pdf-ph">${it.photo?`<img src="${it.photo}" alt="점검사진">`:`<div class="pdf-noph">사진 없음</div>`}</div>
+        <div class="pdf-flds">
+          <div class="pdf-f"><div class="pdf-fl">🏢 공간/구역</div><div class="pdf-fv">${it.space||'-'}</div></div>
+          <div class="pdf-f"><div class="pdf-fl">⚠️ 위험요인</div><div class="pdf-fv">${it.hazard||'-'}</div></div>
+          <div class="pdf-f"><div class="pdf-fl">💥 발생 가능 사고</div><div class="pdf-fv">${it.accident||'-'}</div></div>
+          <div class="pdf-f"><div class="pdf-fl">🔧 개선 대책</div><div class="pdf-fv">${it.action||'-'}</div></div>
+          <div class="pdf-f"><div class="pdf-fl">📊 위험도</div><div class="pdf-fv">${it.riskLevel?`<span class="pdf-rb" style="background:${rlm[it.riskLevel]||'#e2e8f0'};color:${rlt[it.riskLevel]||'#2d3748'}">${it.riskLevel}</span>`:'-'}</div></div>
+        </div>
+      </div>
+    </div>`).join('');
+  return`<div class="pdf-page">
+    <div class="pdf-h1"><h1>유해·위험요인 파악 순회점검표</h1><div class="pm">산업안전보건법 제36조 기반 위험성평가 실시 기록</div></div>
+    <table class="pdf-it">
+      <tr><th>시설명</th><td>${d.facility||'-'}</td><th>점검일자</th><td>${fmtDate(d.date)}</td></tr>
+      <tr><th>점검자</th><td>${d.inspector||'-'}</td><th>점검 구분</th><td>${d.type||'-'}</td></tr>
+      <tr><th>전체항목</th><td>${d.items.length}개</td><th>완료항목</th><td>${d.items.filter(i=>i.completed).length}개</td></tr>
+      <tr><th colspan="2">특이사항</th><td colspan="2">${d.memo||'-'}</td></tr>
+    </table>
+    ${items}
+    <div class="pdf-sig">
+      <div class="pdf-sig-b"><div class="sl">점검자 서명</div><div class="ss">(서명)</div></div>
+      <div class="pdf-sig-b"><div class="sl">확인자 서명</div><div class="ss">(서명)</div></div>
+      <div class="pdf-sig-b"><div class="sl">센터장 결재</div><div class="ss">(서명)</div></div>
+    </div>
+    <div class="pdf-ft">생성일시: ${pdfDt()} | ${d.facility||'영주시가족센터'} | 위험성평가 현장조사 앱</div>
+  </div>`;
+}
+
+// 1항목 1페이지 위험요인목록 꽉 찬 화면
+function buildHazardPDF(rlm,rlt){
+  const d=state;
+  if(!d.hazardList.length) return '<div class="pdf-page"><h2>등록된 위험요인 없음</h2></div>';
+  
+  return d.hazardList.map((h, i) => `
+    <div class="pdf-page">
+      <div class="pdf-h1">
+        <h1>유해·위험요인 파악 목록표</h1>
+        <div class="pm">산업안전보건법 제36조 기반 (항목 ${i+1} / ${d.hazardList.length})</div>
+      </div>
+      
+      <table class="pdf-it">
+        <tr><th>시설명</th><td>${d.facility||'-'}</td><th>작성일자</th><td>${fmtDate(d.date)}</td></tr>
+        <tr><th>작성자</th><td>${d.inspector||'-'}</td><th>발견일</th><td>${h.date||'-'}</td></tr>
+      </table>
+
+      <table class="pdf-large-table">
+        <tr><th>🏢 공간/구역</th><td>${esc(h.space)||'-'}</td></tr>
+        <tr><th>⚠️ 유해·위험요인</th><td style="height:150px;">${esc(h.hazard)||'-'}</td></tr>
+        <tr><th>💥 발생가능 사고</th><td style="height:150px;">${esc(h.accident)||'-'}</td></tr>
+        <tr><th>🔧 개선 대책(안)</th><td style="height:150px;">${esc(h.action)||'-'}</td></tr>
+        <tr><th>📊 위험도</th>
+            <td><span style="background:${rlm[h.riskLevel]||'#e2e8f0'};color:${rlt[h.riskLevel]||'#2d3748'};padding:6px 16px;border-radius:10px;font-size:16px;font-weight:900">${h.riskLevel||'보통'}</span></td>
+        </tr>
+      </table>
+
+      <div class="pdf-sig">
+        <div class="pdf-sig-b"><div class="sl">작성자 서명</div><div class="ss">(서명)</div></div>
+        <div class="pdf-sig-b"><div class="sl">확인자 서명</div><div class="ss">(서명)</div></div>
+        <div class="pdf-sig-b"><div class="sl">센터장 결재</div><div class="ss">(서명)</div></div>
+      </div>
+      <div class="pdf-ft">생성일시: ${pdfDt()} | ${d.facility||'영주시가족센터'} | 위험성평가 현장조사</div>
+    </div>
+  `).join('');
+}
+
+// 1기록 1페이지 청취기록지 꽉 찬 화면
+function buildOpinionPDF(){
+  const d=state;
+  if(!d.opinionList.length) return '<div class="pdf-page"><h2>등록된 청취기록 없음</h2></div>';
+  
+  return d.opinionList.map((o, i) => `
+    <div class="pdf-page">
+      <div class="pdf-h1">
+        <h1>근로자 의견 청취 기록지</h1>
+        <div class="pm">위험성평가 의견청취 공식 문서 (기록 ${i+1} / ${d.opinionList.length})</div>
+      </div>
+
+      <table class="pdf-it">
+        <tr><th>시설명</th><td>${d.facility||'-'}</td><th>청취일자</th><td>${fmtDate(o.date)}</td></tr>
+        <tr><th>근로자 성명</th><td>${esc(o.name)||'-'}</td><th>부서/직책</th><td>${esc(o.dept)||'-'}</td></tr>
+      </table>
+
+      <table class="pdf-large-table">
+        <tr><th>주요 위험요인</th><td style="height:100px;">${(o.mainHazards||[]).join(', ')||'-'}</td></tr>
+        <tr><th>의견 내용<br>(청취 사항)</th><td style="height:400px;">${esc(o.opinionText)||'-'}</td></tr>
+      </table>
+
+      <div class="pdf-sig">
+        <div class="pdf-sig-b"><div class="sl">근로자 서명</div><div class="ss">${o.signed?'(온라인 서명 완료)':'(서명)'}</div></div>
+        <div class="pdf-sig-b"><div class="sl">관리감독자 서명</div><div class="ss">(서명)</div></div>
+        <div class="pdf-sig-b"><div class="sl">센터장 결재</div><div class="ss">(서명)</div></div>
+      </div>
+      <div class="pdf-ft">생성일시: ${pdfDt()} | ${d.facility||'영주시가족센터'} | 위험성평가 현장조사</div>
+    </div>
+  `).join('');
+}
+
+// ═══════════════════════════════════
+// 앱 시작
+// ═══════════════════════════════════
+window.addEventListener('DOMContentLoaded',async()=>{
+  showEnvBanner();
+  initVoiceUI();
+  try{await initDB();}catch(e){}
+  
+  document.getElementById('inspDate').value=todayISO();
+  document.getElementById('nDate').value=todayISO();
+  
+  const saved=localStorage.getItem(AS_KEY);
+  if(saved){
+    try{
+      const data=JSON.parse(saved);
+      if(data.items&&data.items.length>0){
+        if(confirm(`📋 이전 데이터가 있습니다.\n이어서 작업하시겠습니까?`)){applyData(data);showToast('✅ 복원됨');}
+      }
+    }catch(e){}
+  }
+  
+  ['inspDate','inspector','inspMemo','facilityName'].forEach(id=>{
+    const el=document.getElementById(id);
+    if(el){el.addEventListener('change',triggerAS);el.addEventListener('input',triggerAS);}
+  });
+  
+  updateProg(); updateAIStatus(); checkEnv();
+});
+</script>
+</body>
+</html>
